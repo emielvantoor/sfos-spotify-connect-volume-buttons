@@ -1,0 +1,9 @@
+{
+  "author": "Emiel van Toor",
+  "name": "spotify-connect-volume-buttons",
+  "display_name": "Spotify Connect volume buttons",
+  "version": "0.1.0",
+  "category": "homescreen",
+  "description": "Experimental Android Spotify volume button forwarding. The RPM includes the volume key helper.",
+  "compatible": ["5.2.0.23"]
+}

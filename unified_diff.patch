@@ -1,0 +1,185 @@
+diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml
+--- a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml
++++ b/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml
+@@ -1,6 +1,7 @@
+ import QtQuick 2.6
+ import QtFeedback 5.0
+ import Nemo.Configuration 1.0
++import Nemo.DBus 2.0 as NemoDBus
+ import org.nemomobile.systemsettings 1.0
+ import org.nemomobile.lipstick 0.1
+ import com.jolla.lipstick 0.1
+@@ -11,6 +12,11 @@ import "../systemwindow"
+ SystemWindow {
+     id: volumeBar
+ 
++    property bool spotifyHeld
++    property bool spotifyPending
++    property int spotifyKey
++    property int spotifySequence
++    property var spotifyQueue: []
+     property bool volumeIncreasing
+     property bool lateScreenshotCapture
+     property var screenshot
+@@ -31,6 +37,37 @@ SystemWindow {
+         }
+     }
+ 
++    NemoDBus.DBusInterface {
++        id: spotifyBridge
++        bus: NemoDBus.DBus.SystemBus
++        service: "org.example.SpotifyVolume"
++        path: "/org/example/SpotifyVolume"
++        iface: "org.example.SpotifyVolume"
++    }
++
++    Timer {
++        id: spotifyRepeatDelay
++        interval: 600
++        onTriggered: {
++            if (spotifyHeld)
++                spotifyRepeat.start()
++        }
++    }
++
++    Timer {
++        id: spotifyRepeat
++        interval: 300
++        repeat: true
++        onTriggered: {
++            if (!volumeKeys.spotifyWindowActive()) {
++                spotifyHeld = false
++                stop()
++            } else if (spotifyHeld && !spotifyPending) {
++                volumeKeys.forwardSpotifyKey(spotifyKey, true, spotifySequence)
++            }
++        }
++    }
++
+     Timer {
+         id: keyRepeatDelay
+ 
+@@ -39,6 +76,7 @@ SystemWindow {
+     }
+ 
+     Connections {
++        id: volumeKeys
+         target: volumeControl
+         onWindowVisibleChanged: {
+             if (volumeControl.windowVisible && !suppressVolumeBar) {
+@@ -55,6 +93,92 @@ SystemWindow {
+         }
+         onVolumeChanged: restartHideTimerIfWindowVisibleAndWarningNotVisible()
+         onVolumeKeyPressed: {
++            if (keyRepeat.running || keyRepeatDelay.running) {
++                normalVolumeKeyPressed(key)
++                return
++            }
++            if (spotifyHeld) {
++                if (Lipstick.compositor.visible)
++                    screenshotTimer.restart()
++                return
++            }
++            if (spotifyWindowActive()) {
++                spotifyHeld = true
++                spotifyKey = key
++                spotifySequence += 1
++                if (spotifyPending)
++                    spotifyQueue.push({ "key": key, "sequence": spotifySequence })
++                else
++                    forwardSpotifyKey(key, false, spotifySequence)
++                return
++            }
++            normalVolumeKeyPressed(key)
++        }
++
++        function spotifyWindowActive() {
++            var top = Lipstick.compositor.topmostWindow
++            return !volumeControl.callActive && Lipstick.compositor.visible
++                    && !Lipstick.compositor.screenIsLocked
++                    && !Lipstick.compositor.deviceIsLocked
++                    && top && top.window && top.window.isAlien
++        }
++
++        function forwardSpotifyKey(key, repeating, sequence) {
++            spotifyPending = true
++            var started = spotifyBridge.typedCall(
++                "Forward",
++                { "type": "s", "value": key == Qt.Key_VolumeUp ? "up" : "down" },
++                function(handled) {
++                    spotifyPending = false
++                    if (handled) {
++                        if (!repeating && spotifyHeld && spotifySequence == sequence)
++                            spotifyRepeatDelay.restart()
++                    } else {
++                        spotifyFallback(key, repeating, sequence)
++                    }
++                    drainSpotifyQueue()
++                },
++                function(error, message) {
++                    console.warn("Spotify volume helper failed:", error, message)
++                    spotifyPending = false
++                    spotifyFallback(key, repeating, sequence)
++                    drainSpotifyQueue()
++                })
++            if (!started) {
++                console.warn("Spotify volume helper request could not be sent")
++                spotifyPending = false
++                spotifyFallback(key, repeating, sequence)
++                drainSpotifyQueue()
++            }
++        }
++
++        function spotifyFallback(key, repeating, sequence) {
++            spotifyRepeatDelay.stop()
++            spotifyRepeat.stop()
++            if (!repeating) {
++                normalVolumeKeyPressed(key)
++                if (!spotifyHeld || spotifySequence != sequence) {
++                    keyRepeat.stop()
++                    keyRepeatDelay.stop()
++                }
++            }
++            if (spotifySequence == sequence)
++                spotifyHeld = false
++        }
++
++        function drainSpotifyQueue() {
++            if (spotifyPending || spotifyQueue.length == 0)
++                return
++            var next = spotifyQueue.shift()
++            if (spotifyWindowActive()) {
++                forwardSpotifyKey(next.key, false, next.sequence)
++            } else {
++                spotifyFallback(next.key, false, next.sequence)
++                drainSpotifyQueue()
++            }
++        }
++
++        function normalVolumeKeyPressed(key) {
+             if (keyRepeat.running || keyRepeatDelay.running) {
+                 if (Lipstick.compositor.visible) {
+                     screenshotTimer.restart()
+@@ -72,6 +196,11 @@ SystemWindow {
+             restartHideTimerIfWindowVisibleAndWarningNotVisible()
+         }
+         onVolumeKeyReleased: {
++            if (spotifyHeld && spotifyKey == key) {
++                spotifyHeld = false
++                spotifyRepeatDelay.stop()
++                spotifyRepeat.stop()
++            }
+             initialChange = 0
+             if (volumeBar.controllingMedia)
+                 baseVolume = volumeControl.volume
+@@ -91,6 +220,10 @@ SystemWindow {
+ 
+         interval: 200
+         onTriggered: {
++            spotifyHeld = false
++            spotifyRepeatDelay.stop()
++            spotifyRepeat.stop()
++            spotifyQueue = []
+             lateScreenshotCapture = true
+             keyRepeat.stop()
+             keyRepeatDelay.stop()
