@@ -3,7 +3,7 @@
 %global patchdir /usr/share/patchmanager/patches/%{name}
 %global unit spotify-volume-helper.service
 Name: spotify-connect-volume-buttons
-Version: 0.4.2
+Version: 0.4.4
 Release: 1
 Summary: Forward volume keys to Android Spotify on Sailfish OS
 License: LicenseRef-Unspecified

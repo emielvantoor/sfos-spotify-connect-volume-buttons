@@ -9,19 +9,21 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
  import org.nemomobile.systemsettings 1.0
  import org.nemomobile.lipstick 0.1
  import com.jolla.lipstick 0.1
-@@ -11,6 +12,11 @@ import "../systemwindow"
+@@ -11,6 +12,13 @@ import "../systemwindow"
  SystemWindow {
      id: volumeBar
  
 +    property bool spotifyHeld
 +    property bool spotifyPending
++    property int spotifyCancelledThrough
 +    property int spotifyKey
 +    property int spotifySequence
-+    property var spotifyQueue: []
++    property bool spotifyWaiting
++    property bool spotifyPendingUp
      property bool volumeIncreasing
      property bool lateScreenshotCapture
      property var screenshot
-@@ -31,6 +37,44 @@ SystemWindow {
+@@ -31,6 +39,55 @@ SystemWindow {
          }
      }
  
@@ -38,6 +40,17 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
 +        service: "org.example.SpotifyVolume"
 +        path: "/org/example/SpotifyVolume"
 +        iface: "org.example.SpotifyVolume"
++    }
++
++    Timer {
++        id: spotifyDownGrace
++        interval: 350
++    }
++
++    Timer {
++        id: spotifyChordDelay
++        interval: 200
++        onTriggered: volumeKeys.submitSpotifyPress()
 +    }
 +
 +    Timer {
@@ -66,7 +79,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
      Timer {
          id: keyRepeatDelay
  
-@@ -39,6 +83,7 @@ SystemWindow {
+@@ -39,6 +96,7 @@ SystemWindow {
      }
  
      Connections {
@@ -74,7 +87,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
          target: volumeControl
          onWindowVisibleChanged: {
              if (volumeControl.windowVisible && !suppressVolumeBar) {
-@@ -55,6 +100,96 @@ SystemWindow {
+@@ -55,6 +113,113 @@ SystemWindow {
          }
          onVolumeChanged: restartHideTimerIfWindowVisibleAndWarningNotVisible()
          onVolumeKeyPressed: {
@@ -83,21 +96,34 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
 +                return
 +            }
 +            if (spotifyHeld) {
-+                if (Lipstick.compositor.visible)
-+                    screenshotTimer.restart()
++                if (key == spotifyKey || !Lipstick.compositor.visible)
++                    return
++                spotifyChordDelay.stop()
++                spotifyRepeatDelay.stop()
++                spotifyRepeat.stop()
++                spotifyHeld = false
++                spotifyCancelledThrough = spotifySequence
++                spotifyWaiting = false
++                // Let Sailfish establish its normal press and release state for both keys.
++                normalVolumeKeyPressed(spotifyKey)
++                normalVolumeKeyPressed(key)
 +                return
 +            }
 +            if (spotifyWindowActive()) {
++                spotifyWaiting = false
++                spotifyDownGrace.stop()
 +                spotifyHeld = true
 +                spotifyKey = key
 +                spotifySequence += 1
-+                if (spotifyPending)
-+                    spotifyQueue.push({ "key": key, "sequence": spotifySequence })
-+                else
-+                    forwardSpotifyKey(key, false, spotifySequence)
++                spotifyChordDelay.start()
 +                return
 +            }
 +            normalVolumeKeyPressed(key)
++        }
++
++        function submitSpotifyPress() {
++            spotifyWaiting = true
++            resumeSpotifyPress()
 +        }
 +
 +        function spotifyWindowActive() {
@@ -110,6 +136,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
 +
 +        function forwardSpotifyKey(key, repeating, sequence) {
 +            spotifyPending = true
++            spotifyPendingUp = key == Qt.Key_VolumeUp
 +            var started = spotifyBridge.typedCall(
 +                "Forward",
 +                [
@@ -125,23 +152,25 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
 +                    } else {
 +                        spotifyFallback(key, repeating, sequence)
 +                    }
-+                    drainSpotifyQueue()
++                    resumeSpotifyPress()
 +                },
 +                function(error, message) {
 +                    console.warn("Spotify volume helper failed:", error, message)
 +                    spotifyPending = false
 +                    spotifyFallback(key, repeating, sequence)
-+                    drainSpotifyQueue()
++                    resumeSpotifyPress()
 +                })
 +            if (!started) {
 +                console.warn("Spotify volume helper request could not be sent")
 +                spotifyPending = false
 +                spotifyFallback(key, repeating, sequence)
-+                drainSpotifyQueue()
++                resumeSpotifyPress()
 +            }
 +        }
 +
 +        function spotifyFallback(key, repeating, sequence) {
++            if (sequence <= spotifyCancelledThrough)
++                return
 +            spotifyRepeatDelay.stop()
 +            spotifyRepeat.stop()
 +            if (!repeating) {
@@ -155,27 +184,37 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
 +                spotifyHeld = false
 +        }
 +
-+        function drainSpotifyQueue() {
-+            if (spotifyPending || spotifyQueue.length == 0)
++        function resumeSpotifyPress() {
++            if (spotifyPending || !spotifyWaiting)
 +                return
-+            var next = spotifyQueue.shift()
-+            if (spotifyWindowActive()) {
-+                forwardSpotifyKey(next.key, false, next.sequence)
-+            } else {
-+                spotifyFallback(next.key, false, next.sequence)
-+                drainSpotifyQueue()
-+            }
++            spotifyWaiting = false
++            if (!spotifyHeld && !spotifyDownGrace.running)
++                return
++            spotifyDownGrace.stop()
++            if (spotifyWindowActive())
++                forwardSpotifyKey(spotifyKey, false, spotifySequence)
++            else if (spotifyHeld)
++                spotifyFallback(spotifyKey, false, spotifySequence)
 +        }
 +
 +        function normalVolumeKeyPressed(key) {
              if (keyRepeat.running || keyRepeatDelay.running) {
                  if (Lipstick.compositor.visible) {
                      screenshotTimer.restart()
-@@ -72,6 +207,11 @@ SystemWindow {
+@@ -72,6 +237,20 @@ SystemWindow {
              restartHideTimerIfWindowVisibleAndWarningNotVisible()
          }
          onVolumeKeyReleased: {
 +            if (spotifyHeld && spotifyKey == key) {
++                if (spotifyChordDelay.running) {
++                    spotifyChordDelay.stop()
++                    submitSpotifyPress()
++                }
++                // Never replay released volume-up taps. Allow one recent correction.
++                if (spotifyWaiting && spotifyPendingUp && spotifyKey == Qt.Key_VolumeDown)
++                    spotifyDownGrace.start()
++                else
++                    spotifyWaiting = false
 +                spotifyHeld = false
 +                spotifyRepeatDelay.stop()
 +                spotifyRepeat.stop()
@@ -183,14 +222,15 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
              initialChange = 0
              if (volumeBar.controllingMedia)
                  baseVolume = volumeControl.volume
-@@ -91,6 +231,10 @@ SystemWindow {
+@@ -91,6 +270,11 @@ SystemWindow {
  
          interval: 200
          onTriggered: {
++            spotifyChordDelay.stop()
 +            spotifyHeld = false
 +            spotifyRepeatDelay.stop()
 +            spotifyRepeat.stop()
-+            spotifyQueue = []
++            spotifyWaiting = false
              lateScreenshotCapture = true
              keyRepeat.stop()
              keyRepeatDelay.stop()

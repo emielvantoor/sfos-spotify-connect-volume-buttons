@@ -5,6 +5,11 @@
 > AI generated the code for this patch under human direction.
 
 Experimental Patchmanager patch for Android Spotify on Sailfish OS 5.2.0.23.
+With Spotify in the foreground, use your phone's volume buttons to adjust
+the volume on your Spotify Connect device.
+
+<a href="docs/pictures/1000070562.png"><img src="docs/pictures/volume-preview.png" width="240" alt="Spotify Connect volume overlay on Sailfish OS. Open the full screenshot."></a>
+
 By default, hardware volume buttons use native Sailfish volume for local playback.
 With Spotify in the foreground, the helper checks Android's media sessions
 on each request. An active Spotify session with `volumeType=REMOTE` receives
@@ -37,6 +42,32 @@ cannot be detected reliably. Avoid using this experimental patch when reliable
 volume or screenshot shortcuts are important.
 
 ## Release notes
+
+### v0.4.4 (experimental)
+
+**Rapid taps and held buttons**
+
+While the helper is busy, repeated taps in Android apps no longer build up
+a queue. A held button resumes once the helper is ready. A released volume-up
+tap never waits behind another request. One volume-down tap can follow a
+pending volume-up request if the helper replies within 350 ms of release.
+A new press replaces that correction. This also affects Android apps that
+fall back to native volume.
+
+Commands already sent can still take effect after release. Start with one
+step per press and test rapid taps at low volume.
+
+**Sailfish screenshot shortcut**
+
+Press both volume buttons together and hold for the Sailfish screenshot
+shortcut. In foreground Android apps the patch waits up to 200 ms for the
+second button before sending a volume request. Releasing a single button
+sooner sends the request immediately. If the second button arrives later,
+the first volume change may already have reached Spotify.
+
+Run `node tests/volume-keys.test.cjs` to simulate button handling. On the
+phone, test both button orders with Spotify open and check that one
+screenshot is saved, volume stays unchanged and the next tap still works.
 
 ### v0.4.2 (experimental)
 
@@ -118,7 +149,7 @@ instructions before proceeding.
 Copy the RPM to the phone and run in its directory as root.
 
 ```sh
-pkcon install-local ./spotify-connect-volume-buttons-0.4.2-1.noarch.rpm
+pkcon install-local ./spotify-connect-volume-buttons-0.4.4-1.noarch.rpm
 systemctl status spotify-volume-helper.service --no-pager
 ```
 

@@ -208,7 +208,7 @@ def main():
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     service = SpotifyVolume(bus)
-    logging.info("Spotify volume helper 0.4.2 started")
+    logging.info("Spotify volume helper 0.4.4 started")
     GLib.MainLoop().run()
     return service
 

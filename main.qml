@@ -43,7 +43,7 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryColor
-                text: "Each press or repeat sends this many volume steps to the connected device. Start with 1 for small adjustments."
+                text: "Start with 1 for small adjustments. Rapid taps may be skipped while a request is in progress. Hold for repeated changes."
             }
 
             TextSwitch {
@@ -60,7 +60,7 @@ Page {
 
             DetailItem {
                 label: "Version"
-                value: "0.4.2"
+                value: "0.4.4"
             }
 
             DetailItem {
