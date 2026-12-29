@@ -134,11 +134,9 @@ pkcon remove spotify-connect-volume-buttons
 
 ## Manual installation preparation
 
-Transfer this directory to `/home/defaultuser/MediaVolumeButtons` on the phone.
-The VS Code SFTP profile is configured for this staging directory, not for
-automatic installation; it does not store a password or upload on save.
-Verify the SFTP client's server host key before using it. Create the staging
-directory first if needed.
+Copy the project files to any folder on the phone. The installation and
+rollback examples use `/home/defaultuser/MediaVolumeButtons`. Replace that
+path with the folder you chose in both `cd` commands.
 
 From a root shell on the phone, install the required Sailfish packages:
 
