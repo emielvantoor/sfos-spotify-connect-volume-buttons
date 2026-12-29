@@ -20,6 +20,7 @@ rm -f /usr/libexec/spotify-volume-helper.py
 rm -f /etc/systemd/system/spotify-volume-helper.service
 rm -f /etc/dbus-1/system.d/org.example.SpotifyVolume.conf
 rm -f /usr/share/patchmanager/patches/spotify-connect-volume-buttons/patch.json
+rm -f /usr/share/patchmanager/patches/spotify-connect-volume-buttons/main.qml
 rm -f /usr/share/patchmanager/patches/spotify-connect-volume-buttons/unified_diff.patch
 patch_dir=/usr/share/patchmanager/patches/spotify-connect-volume-buttons
 if [ -d "$patch_dir" ]; then

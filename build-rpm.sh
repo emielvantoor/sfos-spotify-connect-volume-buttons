@@ -9,7 +9,7 @@ python3 -B -m unittest discover -s tests
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 mkdir "$build/SOURCES"
-cp patch.json unified_diff.patch helper/spotify-volume-helper.* helper/org.example.SpotifyVolume.conf "$build/SOURCES/"
+cp main.qml patch.json unified_diff.patch helper/spotify-volume-helper.* helper/org.example.SpotifyVolume.conf "$build/SOURCES/"
 rpmbuild -bb --define "_tmppath $build" --define "_dbpath $build/db" --define "_topdir $build" \
     --define "_rpmdir $build/RPMS" rpm/spotify-connect-volume-buttons.spec
 mkdir -p dist/noarch

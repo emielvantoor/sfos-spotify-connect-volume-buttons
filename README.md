@@ -5,13 +5,28 @@
 > AI generated the code for this patch under human direction.
 
 Experimental Patchmanager patch for Android Spotify on Sailfish OS 5.2.0.23.
-It forwards hardware volume keys to Android while Spotify is foregrounded.
-Spotify selects whether the phone or the connected device changes volume.
-No Spotify Web API or network access is used by this patch.
+By default, hardware volume buttons use native Sailfish volume for local playback.
+With Spotify in the foreground, the helper checks Android's media sessions
+on each request. An active Spotify session with `volumeType=REMOTE` receives
+keys even while paused. After a restart Spotify may report `LOCAL` with
+`max=0`. Only in that case the helper also checks `dumpsys media_router`
+for a selected Spotify Connect route in a non-system Spotify routing session.
+For any remaining LOCAL session marked PLAYING, the helper checks Android
+audio activity regardless of the volume range or provider listing. It infers remote
+playback only when Spotify has no audio focus and at least one player for
+its session UID exists, with all such players idle. This heuristic can
+misclassify transitions and adds one AppSupport query in this case. Missing or unreadable sessions
+fall back to Sailfish. No Spotify Web API or network access is needed.
 
-**Confirmed on device.** The hardware volume buttons work while Spotify
-is in the foreground. Switching apps, using the buttons on the lock screen
-and rolling back the patch still need verification.
+For diagnosis, run `journalctl -fu spotify-volume-helper.service` as root
+and press a volume button once. The helper logs the routing decision and
+whether the Android command completed. Command completion cannot confirm
+that the remote device changed volume.
+
+**Device verification.** AppSupport dumps confirmed the local and remote
+volume types. Test taps and holds in both modes, switch devices without
+restarting Spotify, and check responsiveness, app switching and lock-screen
+behaviour. Test restarting Spotify during remote playback before opening track details.
 
 The helper runs as root because `appsupport-attach` requires privileged access.
 Its system D-Bus method accepts only requests from the Sailfish compositor,
@@ -20,6 +35,71 @@ before forwarding. A focus change between that check and delivery can still
 misroute a key. Android can also accept a key that Spotify ignores; that case
 cannot be detected reliably. Avoid using this experimental patch when reliable
 volume or screenshot shortcuts are important.
+
+## Release notes
+
+### v0.4.2 (experimental)
+
+Changes since v0.1.0 for Sailfish OS 5.2.0.23 with AppSupport and Patchmanager.
+
+- **Automatic volume routing.** Local playback now uses native Sailfish
+  volume controls by default. With Spotify in the foreground, the helper
+  checks the playback device on every request and forwards volume keys to
+  active Connect sessions, even when paused. If it cannot determine the
+  target, it falls back to Sailfish.
+- **Configurable volume steps.** Choose 1–5 steps per remote button press
+  or hold repeat in [Volume settings](#volume-settings). Patchmanager saves
+  your preference. The default is 1.
+- **Improved detection after a restart.** The helper checks for additional
+  signs of Connect playback when Android reports a local session. Detection
+  can still be inaccurate while switching devices.
+- **Optional direct forwarding.** If detection misses a Connect session,
+  enable **Always send volume keys to Spotify**. While Spotify is in the
+  foreground, the step count can then affect local playback too.
+- **Diagnostics and testing.** The helper now logs routing decisions and
+  command results. The expanded suite includes 20 automated helper tests.
+  Long presses, app switching and lock-screen behavior still need device testing.
+
+**Upgrading from v0.1.0** requires updating the helper and patch together
+because the D-Bus interface changed. Deactivate the patch and follow
+Patchmanager's UI restart instructions before [installing the RPM](#rpm-installation).
+Reactivate the patch after installation.
+
+### v0.1.0 (experimental) — December 28, 2026
+
+The initial release added hardware volume button support for Android
+Spotify on Sailfish OS 5.2.0.23 with AppSupport and Patchmanager.
+
+- **Volume control.** While Spotify was in the foreground, the patch
+  forwarded volume keys to Android. Spotify chose whether to adjust the
+  phone or the connected device. The patch required no Spotify Web API
+  credentials or network access.
+- **Background helper.** A privileged systemd service accepted volume
+  requests only from the Sailfish compositor and checked that Spotify
+  was in the foreground before forwarding each key.
+- **Installation.** The release included an RPM, manual installation
+  and removal scripts, and automated helper tests.
+
+On-device testing confirmed that the buttons worked with Spotify in the
+foreground. App switching, lock-screen behavior, screenshot shortcuts
+and rollback remained unverified at release.
+
+## Volume settings
+
+In Settings, open Patchmanager and tap **Spotify Connect volume buttons**.
+Choose 1–5 steps per press (default 1). The setting is saved when you release
+the slider and applies to each remote press and hold repeat. The connected
+device determines the size of each step. Local volume is unaffected in automatic mode.
+
+If Connect playback continues after restarting Spotify but Android reports
+no active route, enable **Always send volume keys to Spotify**. This skips
+route detection while Spotify is in the foreground. Spotify chooses the
+target, so the step count can also affect local playback. Turn the switch
+off to restore automatic routing. About remains below the switch.
+
+Upgrade the helper and patch together because the D-Bus call now includes
+the step count and forwarding mode. After upgrading, test both directions at 1 and 2 steps at
+low volume, check a hold, then reopen settings to verify persistence.
 
 ## RPM installation
 
@@ -38,7 +118,7 @@ instructions before proceeding.
 Copy the RPM to the phone and run in its directory as root.
 
 ```sh
-pkcon install-local ./spotify-connect-volume-buttons-0.1.0-1.noarch.rpm
+pkcon install-local ./spotify-connect-volume-buttons-0.4.2-1.noarch.rpm
 systemctl status spotify-volume-helper.service --no-pager
 ```
 

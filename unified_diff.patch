@@ -21,10 +21,17 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
      property bool volumeIncreasing
      property bool lateScreenshotCapture
      property var screenshot
-@@ -31,6 +37,37 @@ SystemWindow {
+@@ -31,6 +37,44 @@ SystemWindow {
          }
      }
  
++    ConfigurationGroup {
++        id: spotifySettings
++        path: "/apps/spotify-connect-volume-buttons"
++        property int steps: 1
++        property bool directForwarding: false
++    }
++
 +    NemoDBus.DBusInterface {
 +        id: spotifyBridge
 +        bus: NemoDBus.DBus.SystemBus
@@ -59,7 +66,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
      Timer {
          id: keyRepeatDelay
  
-@@ -39,6 +76,7 @@ SystemWindow {
+@@ -39,6 +83,7 @@ SystemWindow {
      }
  
      Connections {
@@ -67,7 +74,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
          target: volumeControl
          onWindowVisibleChanged: {
              if (volumeControl.windowVisible && !suppressVolumeBar) {
-@@ -55,6 +93,92 @@ SystemWindow {
+@@ -55,6 +100,96 @@ SystemWindow {
          }
          onVolumeChanged: restartHideTimerIfWindowVisibleAndWarningNotVisible()
          onVolumeKeyPressed: {
@@ -105,7 +112,11 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
 +            spotifyPending = true
 +            var started = spotifyBridge.typedCall(
 +                "Forward",
-+                { "type": "s", "value": key == Qt.Key_VolumeUp ? "up" : "down" },
++                [
++                    { "type": "s", "value": key == Qt.Key_VolumeUp ? "up" : "down" },
++                    { "type": "i", "value": Math.max(1, Math.min(5, spotifySettings.steps)) },
++                    { "type": "b", "value": spotifySettings.directForwarding }
++                ],
 +                function(handled) {
 +                    spotifyPending = false
 +                    if (handled) {
@@ -160,7 +171,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
              if (keyRepeat.running || keyRepeatDelay.running) {
                  if (Lipstick.compositor.visible) {
                      screenshotTimer.restart()
-@@ -72,6 +196,11 @@ SystemWindow {
+@@ -72,6 +207,11 @@ SystemWindow {
              restartHideTimerIfWindowVisibleAndWarningNotVisible()
          }
          onVolumeKeyReleased: {
@@ -172,7 +183,7 @@ diff --git a/usr/share/lipstick-jolla-home-qt5/volumecontrol/VolumeControl.qml b
              initialChange = 0
              if (volumeBar.controllingMedia)
                  baseVolume = volumeControl.volume
-@@ -91,6 +220,10 @@ SystemWindow {
+@@ -91,6 +231,10 @@ SystemWindow {
  
          interval: 200
          onTriggered: {

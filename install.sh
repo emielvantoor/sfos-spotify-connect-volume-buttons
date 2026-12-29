@@ -22,6 +22,7 @@ install -Dm755 helper/spotify-volume-helper.py /usr/libexec/spotify-volume-helpe
 install -Dm644 helper/spotify-volume-helper.service /etc/systemd/system/spotify-volume-helper.service
 install -Dm644 helper/org.example.SpotifyVolume.conf /etc/dbus-1/system.d/org.example.SpotifyVolume.conf
 install -Dm644 patch.json /usr/share/patchmanager/patches/spotify-connect-volume-buttons/patch.json
+install -Dm644 main.qml /usr/share/patchmanager/patches/spotify-connect-volume-buttons/main.qml
 install -Dm644 unified_diff.patch /usr/share/patchmanager/patches/spotify-connect-volume-buttons/unified_diff.patch
 dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ReloadConfig
 systemctl daemon-reload

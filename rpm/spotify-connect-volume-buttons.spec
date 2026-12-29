@@ -3,11 +3,12 @@
 %global patchdir /usr/share/patchmanager/patches/%{name}
 %global unit spotify-volume-helper.service
 Name: spotify-connect-volume-buttons
-Version: 0.1.0
+Version: 0.4.2
 Release: 1
 Summary: Forward volume keys to Android Spotify on Sailfish OS
 License: LicenseRef-Unspecified
 BuildArch: noarch
+Source5: main.qml
 Source0: patch.json
 Source1: unified_diff.patch
 Source2: spotify-volume-helper.py
@@ -31,6 +32,7 @@ cat %{SOURCE1} >> pre.sh
 echo END_PATCH >> pre.sh
 
 %install
+install -Dm644 %{SOURCE5} %{buildroot}%{patchdir}/main.qml
 install -Dm644 %{SOURCE0} %{buildroot}%{patchdir}/patch.json
 install -Dm644 %{SOURCE1} %{buildroot}%{patchdir}/unified_diff.patch
 install -Dm755 %{SOURCE2} %{buildroot}/usr/libexec/spotify-volume-helper.py
